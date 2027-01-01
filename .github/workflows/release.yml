@@ -14,6 +14,24 @@ jobs:
       - run: npm run build && npm test
       - run: node scripts/setup.cjs && docker build -t parallax:local . && docker compose up --no-build -d --wait
       - run: BASE_URL=http://127.0.0.1:8080 node --env-file=.env scripts/rehearsal.cjs
+      - name: Verify the PostgreSQL journal and Redis fallback
+        env:
+          BASE_URL: http://127.0.0.1:8080
+        run: |
+          set -euo pipefail
+          mkdir -p ci-evidence
+          node --env-file=.env scripts/integration.cjs ci-cache-healthy | tee ci-evidence/cache-healthy.json
+          docker compose exec -T cache redis-cli INFO stats > ci-evidence/redis-stats.txt
+          docker compose stop cache
+          trap 'docker compose start cache' EXIT
+          node --env-file=.env scripts/integration.cjs ci-cache-offline | tee ci-evidence/cache-offline.json
+      - name: Save database integration evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: postgres-redis-integration
+          path: ci-evidence/
+          if-no-files-found: ignore
       - run: BASE_URL=http://127.0.0.1:8080 node --env-file=.env scripts/load.cjs
       - if: always()
         run: docker compose down
