@@ -1,0 +1,7 @@
+﻿services:
+  edge:
+    ports: !override ["127.0.0.1:8081:80"]
+  prometheus:
+    ports: !override ["127.0.0.1:9091:9090"]
+  grafana:
+    ports: !override ["127.0.0.1:3101:3000"]
